@@ -1,12 +1,13 @@
 package com.example.apptruyencopy.repository
 
+import com.example.apptruyencopy.AppTruyenApplication
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.tasks.await
 import java.lang.Exception
 
 class AuthRepository {
-    private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
+    private val firebaseAuth = AppTruyenApplication.auth
 
     val currentUser: FirebaseUser?
         get() = firebaseAuth.currentUser

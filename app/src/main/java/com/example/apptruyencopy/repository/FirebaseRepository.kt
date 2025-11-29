@@ -1,18 +1,18 @@
 package com.example.apptruyencopy.repository
 
+import com.example.apptruyencopy.AppTruyenApplication
 import com.example.apptruyencopy.model.Comment
 import com.example.apptruyencopy.model.FirebaseUser
 import com.example.apptruyencopy.model.ReadingHistory
-import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 import java.util.*
 
 class FirebaseRepository {
-    private val db = FirebaseFirestore.getInstance()
-    private val auth = FirebaseAuth.getInstance()
+    private val db = AppTruyenApplication.firestore
+    private val auth = AppTruyenApplication.auth
     
     // Lưu trữ document snapshot cuối cùng cho pagination
     private var lastHistoryDocument: DocumentSnapshot? = null
@@ -40,11 +40,43 @@ class FirebaseRepository {
     // Reading History operations
     suspend fun addToReadingHistory(history: ReadingHistory) {
         val userId = auth.currentUser?.uid ?: return
-        db.collection("users")
-            .document(userId)
-            .collection("readingHistory")
-            .add(history)
-            .await()
+        
+        try {
+            // Kiểm tra xem truyện đã tồn tại trong lịch sử chưa
+            val existingHistory = db.collection("users")
+                .document(userId)
+                .collection("readingHistory")
+                .whereEqualTo("mangaId", history.mangaId)
+                .get()
+                .await()
+
+            if (existingHistory.documents.isNotEmpty()) {
+                // Nếu đã tồn tại, cập nhật thông tin mới
+                val docId = existingHistory.documents.first().id
+                db.collection("users")
+                    .document(userId)
+                    .collection("readingHistory")
+                    .document(docId)
+                    .update(
+                        mapOf(
+                            "lastChapterRead" to history.lastChapterRead,
+                            "lastReadPage" to history.lastReadPage,
+                            "updatedAt" to Timestamp.now()
+                        )
+                    )
+                    .await()
+            } else {
+                // Nếu chưa tồn tại, thêm mới
+                db.collection("users")
+                    .document(userId)
+                    .collection("readingHistory")
+                    .add(history)
+                    .await()
+            }
+        } catch (e: Exception) {
+            // Xử lý lỗi nếu cần
+            throw e
+        }
     }
 
     suspend fun getReadingHistory(userId: String, offset: Int, limit: Int): List<ReadingHistory> {
@@ -55,7 +87,7 @@ class FirebaseRepository {
                 db.collection("users")
                     .document(userId)
                     .collection("readingHistory")
-                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .orderBy("updatedAt", Query.Direction.DESCENDING) // Sắp xếp theo thời gian cập nhật
                     .limit(limit.toLong())
             } else {
                 // Các trang tiếp theo
@@ -63,7 +95,7 @@ class FirebaseRepository {
                     db.collection("users")
                         .document(userId)
                         .collection("readingHistory")
-                        .orderBy("timestamp", Query.Direction.DESCENDING)
+                        .orderBy("updatedAt", Query.Direction.DESCENDING)
                         .startAfter(lastDoc)
                         .limit(limit.toLong())
                 } ?: return emptyList()
@@ -71,7 +103,6 @@ class FirebaseRepository {
 
             val querySnapshot = query.get().await()
             
-            // Lưu document cuối cùng cho lần query tiếp theo
             if (querySnapshot.documents.isNotEmpty()) {
                 lastHistoryDocument = querySnapshot.documents.last()
             }
@@ -80,6 +111,33 @@ class FirebaseRepository {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    suspend fun deleteReadingHistory(historyId: String) {
+        val userId = auth.currentUser?.uid ?: return
+        db.collection("users")
+            .document(userId)
+            .collection("readingHistory")
+            .document(historyId)
+            .delete()
+            .await()
+    }
+
+    suspend fun clearAllReadingHistory() {
+        val userId = auth.currentUser?.uid ?: return
+        val batch = db.batch()
+        
+        val histories = db.collection("users")
+            .document(userId)
+            .collection("readingHistory")
+            .get()
+            .await()
+
+        histories.documents.forEach { doc ->
+            batch.delete(doc.reference)
+        }
+
+        batch.commit().await()
     }
 
     // Favorite Manga operations

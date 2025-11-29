@@ -4,17 +4,17 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.apptruyencopy.AppTruyenApplication
 import com.example.apptruyencopy.model.Comment
 import com.example.apptruyencopy.model.FirebaseUser
 import com.example.apptruyencopy.model.ReadingHistory
 import com.example.apptruyencopy.repository.FirebaseRepository
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class UserViewModel(private val repository: FirebaseRepository) : ViewModel() {
-    private val auth = FirebaseAuth.getInstance()
+    private val auth = AppTruyenApplication.auth
     
     private val _currentUser = mutableStateOf<FirebaseUser?>(null)
     val currentUser: State<FirebaseUser?> = _currentUser
@@ -93,17 +93,58 @@ class UserViewModel(private val repository: FirebaseRepository) : ViewModel() {
         }
     }
     
-    fun addToReadingHistory(mangaId: String, chapterId: String, title: String, coverUrl: String) {
+    fun addToReadingHistory(
+        mangaId: String,
+        chapterId: String,
+        title: String,
+        coverUrl: String,
+        lastChapterRead: String,
+        lastReadPage: Int,
+        totalChapters: Int
+    ) {
         viewModelScope.launch {
-            val history = ReadingHistory(
-                mangaId = mangaId,
-                chapterId = chapterId,
-                title = title,
-                coverUrl = coverUrl
-            )
-            repository.addToReadingHistory(history)
-            // Reload reading history
-            auth.currentUser?.let { loadUserData(it.uid) }
+            try {
+                val history = ReadingHistory(
+                    mangaId = mangaId,
+                    chapterId = chapterId,
+                    title = title,
+                    coverUrl = coverUrl,
+                    lastChapterRead = lastChapterRead,
+                    lastReadPage = lastReadPage,
+                    totalChapters = totalChapters
+                )
+                repository.addToReadingHistory(history)
+                // Reload reading history
+                auth.currentUser?.let { loadUserData(it.uid) }
+            } catch (e: Exception) {
+                // Xử lý lỗi nếu cần
+            }
+        }
+    }
+    
+    fun deleteHistory(historyId: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteReadingHistory(historyId)
+                // Reload reading history
+                auth.currentUser?.let { loadUserData(it.uid) }
+            } catch (e: Exception) {
+                // Xử lý lỗi nếu cần
+            }
+        }
+    }
+    
+    fun clearAllHistory() {
+        viewModelScope.launch {
+            try {
+                repository.clearAllReadingHistory()
+                // Reset reading history
+                _readingHistory.value = emptyList()
+                _currentHistoryPage.value = 0
+                _hasMoreHistory.value = false
+            } catch (e: Exception) {
+                // Xử lý lỗi nếu cần
+            }
         }
     }
     

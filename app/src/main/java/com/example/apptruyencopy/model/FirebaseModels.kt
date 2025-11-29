@@ -20,7 +20,11 @@ data class ReadingHistory(
     val chapterId: String = "",
     val title: String = "",
     val coverUrl: String = "",
-    val timestamp: Timestamp = Timestamp.now()
+    val lastChapterRead: String = "",
+    val lastReadPage: Int = 0,
+    val totalChapters: Int = 0,
+    val readAt: Timestamp = Timestamp.now(),
+    val updatedAt: Timestamp = Timestamp.now()
 )
 
 data class Comment(

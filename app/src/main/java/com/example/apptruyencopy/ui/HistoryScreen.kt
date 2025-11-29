@@ -33,7 +33,7 @@ fun HistoryScreen(
     navController: NavController,
     viewModel: UserViewModel = viewModel { UserViewModel(FirebaseRepository()) }
 ) {
-    var selectedTab by remember { mutableStateOf(3) } // Tab "Lịch sử" là số 3
+    var selectedTab by remember { mutableStateOf(3) }
     val readingHistory by viewModel.readingHistory
     val isLoading by viewModel.isLoading
 
@@ -44,6 +44,12 @@ fun HistoryScreen(
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
+                    }
+                },
+                actions = {
+                    // Thêm nút xóa tất cả lịch sử
+                    IconButton(onClick = { viewModel.clearAllHistory() }) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = "Xóa tất cả")
                     }
                 }
             )
@@ -137,11 +143,11 @@ fun HistoryScreen(
                 items(readingHistory) { history ->
                     HistoryItem(
                         history = history,
-                        onItemClick = { navController.navigate("chapters/${history.mangaId}") }
+                        onItemClick = { navController.navigate("chapters/${history.mangaId}") },
+                        onDeleteClick = { viewModel.deleteHistory(history.historyId) }
                     )
                 }
 
-                // Loading more indicator
                 item {
                     if (viewModel.isLoadingMore.value) {
                         Box(
@@ -157,7 +163,6 @@ fun HistoryScreen(
                     }
                 }
 
-                // Load more when reaching the end
                 item {
                     if (viewModel.hasMoreHistory.value && !viewModel.isLoadingMore.value) {
                         LaunchedEffect(Unit) {
@@ -173,7 +178,8 @@ fun HistoryScreen(
 @Composable
 fun HistoryItem(
     history: ReadingHistory,
-    onItemClick: () -> Unit
+    onItemClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -215,17 +221,34 @@ fun HistoryItem(
                 Spacer(modifier = Modifier.height(4.dp))
                 
                 Text(
-                    text = "Chapter ${history.chapterId}",
+                    text = "Chapter ${history.lastChapterRead}",
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
+
+                if (history.totalChapters > 0) {
+                    Text(
+                        text = "Tiến độ: ${history.lastChapterRead}/${history.totalChapters}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
                 
                 Spacer(modifier = Modifier.height(4.dp))
                 
                 Text(
-                    text = formatTimestamp(history.timestamp.toDate()),
+                    text = formatTimestamp(history.readAt.toDate()),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Nút xóa
+            IconButton(onClick = onDeleteClick) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Xóa",
+                    tint = MaterialTheme.colorScheme.error
                 )
             }
         }
